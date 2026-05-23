@@ -4460,7 +4460,6 @@ dependencies = [
 name = "rustc_monomorphize"
 version = "0.0.0"
 dependencies = [
- "rustc_abi",
  "rustc_data_structures",
  "rustc_errors",
  "rustc_hir",

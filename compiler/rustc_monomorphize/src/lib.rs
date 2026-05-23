@@ -15,7 +15,6 @@ use rustc_span::ErrorGuaranteed;
 mod collector;
 mod errors;
 mod graph_checks;
-mod mono_checks;
 mod partitioning;
 mod util;
 
@@ -48,5 +47,4 @@ fn custom_coerce_unsize_info<'tcx>(
 
 pub fn provide(providers: &mut Providers) {
     partitioning::provide(providers);
-    mono_checks::provide(&mut providers.queries);
 }

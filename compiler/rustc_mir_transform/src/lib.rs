@@ -41,6 +41,7 @@ use std::sync::LazyLock;
 
 use pass_manager::{self as pm, Lint, MirLint, MirPass, WithMinOptLevel};
 
+mod abi_check;
 mod check_pointers;
 mod cost_checker;
 mod cross_crate_inline;
@@ -50,6 +51,7 @@ mod ffi_unwind_calls;
 mod lint;
 mod lint_tail_expr_drop_order;
 mod liveness;
+mod move_check;
 mod patch;
 mod shim;
 mod ssa;
@@ -901,6 +903,7 @@ fn inner_optimized_mir(tcx: TyCtxt<'_>, did: LocalDefId) -> Body<'_> {
 
 pub fn build_codegen_mir<'tcx>(tcx: TyCtxt<'tcx>, instance: Instance<'tcx>) -> &'tcx Body<'tcx> {
     let body = tcx.instance_mir(instance.def);
+    abi_check::check_instance_abi(tcx, instance);
 
     // If we have generic params, assert that we didn't get codegen MIR out of instance_mir
     if instance.args.non_erasable_generics().next().is_some() {
@@ -914,6 +917,9 @@ pub fn build_codegen_mir<'tcx>(tcx: TyCtxt<'tcx>, instance: Instance<'tcx>) -> &
         body
     };
 
+    abi_check::check_callees_abi(tcx, body);
+    move_check::check_moves(tcx, body);
+
     body
 }
 
@@ -925,12 +931,13 @@ fn transform_to_codegen_mir<'tcx>(
     let mut body = instance.instantiate_mir_and_normalize_erasing_regions(
         tcx,
         ty::TypingEnv::fully_monomorphized(),
-        ty::EarlyBinder::bind(body.clone()),
+        ty::EarlyBinder::bind(body),
     );
     body.phase = MirPhase::Monomorphic(MonomorphicPhase::Initial);
     body.pass_count = 0;
     pm::dump_mir_for_phase_change(tcx, &body);
 
+    // Run a few optimizations that leverage the normalization we just did.
     pm::run_passes(
         tcx,
         &mut body,
@@ -939,8 +946,8 @@ fn transform_to_codegen_mir<'tcx>(
             &o1(simplify_branches::SimplifyConstCondition::PostMono),
             &o1(simplify::SimplifyCfg::PostMono),
             &optimize_use_clone::OptimizeUseClone,
-            &add_call_guards::CriticalCallEdges,
             &deduce_param_attrs::RecoverDeducedParamAttrs,
+            &add_call_guards::CriticalCallEdges,
         ],
         Some(MirPhase::Monomorphic(MonomorphicPhase::Codegen)),
         pm::Optimizations::Allowed,
