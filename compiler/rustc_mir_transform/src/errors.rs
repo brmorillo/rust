@@ -5,10 +5,110 @@ use rustc_errors::{
 };
 use rustc_macros::{Diagnostic, Subdiagnostic};
 use rustc_middle::mir::AssertKind;
-use rustc_middle::ty::TyCtxt;
+use rustc_middle::ty::{Ty, TyCtxt};
 use rustc_session::lint::{self, Lint};
 use rustc_span::def_id::DefId;
 use rustc_span::{Ident, Span, Symbol};
+
+#[derive(Diagnostic)]
+#[diag("this function {$is_call ->
+    [true] call
+    *[false] definition
+} uses {$is_scalable ->
+    [true] scalable
+    *[false] SIMD
+} vector type `{$ty}` which (with the chosen ABI) requires the `{$required_feature}` target feature, which is not enabled{$is_call ->
+    [true] {\" \"}in the caller
+    *[false] {\"\"}
+}")]
+#[help(
+    "consider enabling it globally (`-C target-feature=+{$required_feature}`) or locally (`#[target_feature(enable=\"{$required_feature}\")]`)"
+)]
+pub(crate) struct AbiErrorDisabledVectorType<'a> {
+    #[primary_span]
+    #[label(
+        "function {$is_call ->
+        [true] called
+        *[false] defined
+    } here"
+    )]
+    pub span: Span,
+    pub required_feature: &'a str,
+    pub ty: Ty<'a>,
+    /// Whether this is a problem at a call site or at a declaration.
+    pub is_call: bool,
+    /// Whether this is a problem with a fixed length vector or a scalable vector
+    pub is_scalable: bool,
+}
+
+#[derive(Diagnostic)]
+#[diag(
+    "this function {$is_call ->
+        [true] call
+        *[false] definition
+    } uses unsized type `{$ty}` which is not supported with the chosen ABI"
+)]
+#[help("only rustic ABIs support unsized parameters")]
+pub(crate) struct AbiErrorUnsupportedUnsizedParameter<'a> {
+    #[primary_span]
+    #[label(
+        "function {$is_call ->
+            [true] called
+            *[false] defined
+        } here"
+    )]
+    pub span: Span,
+    pub ty: Ty<'a>,
+    /// Whether this is a problem at a call site or at a declaration.
+    pub is_call: bool,
+}
+
+#[derive(Diagnostic)]
+#[diag(
+    "this function {$is_call ->
+        [true] call
+        *[false] definition
+    } uses SIMD vector type `{$ty}` which is not currently supported with the chosen ABI"
+)]
+pub(crate) struct AbiErrorUnsupportedVectorType<'a> {
+    #[primary_span]
+    #[label(
+        "function {$is_call ->
+            [true] called
+            *[false] defined
+        } here"
+    )]
+    pub span: Span,
+    pub ty: Ty<'a>,
+    /// Whether this is a problem at a call site or at a declaration.
+    pub is_call: bool,
+}
+
+#[derive(Diagnostic)]
+#[diag("this function {$is_call ->
+    [true] call
+    *[false] definition
+} uses ABI \"{$abi}\" which requires the `{$required_feature}` target feature, which is not enabled{$is_call ->
+    [true] {\" \"}in the caller
+    *[false] {\"\"}
+}")]
+#[help(
+    "consider enabling it globally (`-C target-feature=+{$required_feature}`) or locally (`#[target_feature(enable=\"{$required_feature}\")]`)"
+)]
+pub(crate) struct AbiRequiredTargetFeature<'a> {
+    #[primary_span]
+    #[label(
+        "function {$is_call ->
+            [true] called
+            *[false] defined
+        } here"
+    )]
+    pub span: Span,
+    pub required_feature: &'a str,
+    pub abi: &'a str,
+    /// Whether this is a problem at a call site or at a declaration.
+    pub is_call: bool,
+}
 
 #[derive(Diagnostic)]
 #[diag("function cannot return without recursing")]
@@ -30,6 +130,18 @@ pub(crate) struct InvalidForceInline {
     pub callee_span: Span,
     pub callee: String,
     pub reason: &'static str,
+}
+
+#[derive(Diagnostic)]
+#[diag("moving {$size} bytes")]
+#[note(
+    "the current maximum size is {$limit}, but it can be customized with the move_size_limit attribute: `#![move_size_limit = \"...\"]`"
+)]
+pub(crate) struct LargeAssignmentsLint {
+    #[label("value moved from here")]
+    pub span: Span,
+    pub size: u64,
+    pub limit: u64,
 }
 
 #[derive(Diagnostic)]
