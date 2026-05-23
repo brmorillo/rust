@@ -239,7 +239,6 @@ pub fn provide(providers: &mut Providers) {
         deduced_param_attrs: deduce_param_attrs::deduced_param_attrs,
         coroutine_by_move_body_def_id: coroutine::coroutine_by_move_body_def_id,
         trivial_const: trivial_const::trivial_const_provider,
-        build_codegen_mir,
         ..providers.queries
     };
 }
@@ -902,6 +901,8 @@ fn inner_optimized_mir(tcx: TyCtxt<'_>, did: LocalDefId) -> Body<'_> {
 }
 
 pub fn build_codegen_mir<'tcx>(tcx: TyCtxt<'tcx>, instance: Instance<'tcx>) -> &'tcx Body<'tcx> {
+    let _timer = tcx.sess.timer("build_codegen_mir");
+
     let body = tcx.instance_mir(instance.def);
     abi_check::check_instance_abi(tcx, instance);
 

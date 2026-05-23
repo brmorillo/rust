@@ -733,13 +733,6 @@ rustc_queries! {
         separate_provide_extern
     }
 
-    /// MIR for a specific Instance ready for codegen. This is `optimized_mir` but monomorphized
-    /// and with extra transforms applied.
-    query build_codegen_mir(key: ty::Instance<'tcx>) -> &'tcx mir::Body<'tcx> {
-        desc { "finalizing codegen MIR for `{}`", tcx.def_path_str_with_args(key.def_id(), key.args) }
-        no_hash
-    }
-
     /// Checks for the nearest `#[coverage(off)]` or `#[coverage(on)]` on
     /// this def and any enclosing defs, up to the crate root.
     ///

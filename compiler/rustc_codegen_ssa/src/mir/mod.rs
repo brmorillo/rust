@@ -4,7 +4,6 @@ use rustc_index::IndexVec;
 use rustc_index::bit_set::DenseBitSet;
 use rustc_middle::middle::codegen_fn_attrs::CodegenFnAttrFlags;
 use rustc_middle::mir::{Local, UnwindTerminateReason, traversal};
-use rustc_middle::mono::{InstantiationMode, MonoItem};
 use rustc_middle::ty::layout::{FnAbiOf, HasTyCtxt, TyAndLayout};
 use rustc_middle::ty::{self, Instance, Ty, TyCtxt, TypeVisitableExt};
 use rustc_middle::{bug, mir, span_bug};
@@ -169,12 +168,7 @@ pub fn lower_mir<'a, 'tcx, Bx: BuilderMethods<'a, 'tcx>>(
     let tcx = cx.tcx();
     let llfn = cx.get_fn(instance);
 
-    let mir = match MonoItem::Fn(instance).instantiation_mode(tcx) {
-        InstantiationMode::LocalCopy => tcx.build_codegen_mir(instance),
-        InstantiationMode::GloballyShared { .. } => {
-            rustc_mir_transform::build_codegen_mir(tcx, instance)
-        }
-    };
+    let mir = rustc_mir_transform::build_codegen_mir(tcx, instance);
     // Note that the ABI logic has deduced facts about the functions' parameters based on the MIR we
     // got here (`deduce_param_attrs`). That means we can *not* apply arbitrary further MIR
     // transforms as that may invalidate those deduced facts!
